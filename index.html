@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Латынь: Карточки</title>
+    <style>
+        :root { --bg: #f3f4f6; --card-bg: #ffffff; --primary: #4f46e5; --primary-light: #e0e7ff; --text-main: #111827; --text-muted: #6b7280; --border: #e5e7eb; --ok: #10b981; --ok-bg: #d1fae5; --err: #ef4444; --err-bg: #fee2e2; --star: #f59e0b; }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: var(--bg); color: var(--text-main); min-height: 100dvh; display: flex; }
+        .layout { display: flex; width: 100%; max-width: 1080px; margin: 0 auto; padding: 20px; gap: 24px; align-items: flex-start; }
+        .sidebar { width: 250px; flex-shrink: 0; background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 20px; }
+        .side-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); margin-bottom: 6px; }
+        .tile-group { display: flex; flex-direction: column; gap: 6px; }
+        .tile-row { display: flex; gap: 6px; }
+        .tile-btn { width: 100%; text-align: left; border: 1px solid var(--border); background: var(--bg); padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--text-main); border-radius: 10px; cursor: pointer; transition: all 0.15s ease; display: flex; justify-content: space-between; align-items: center; }
+        .tile-btn:hover { border-color: #cbd5e1; }
+        .tile-btn.active { background: var(--primary); color: #ffffff; border-color: var(--primary); }
+        .tile-btn.sub { padding: 7px 10px; font-size: 12px; }
+        .tile-row .tile-btn { justify-content: center; padding: 8px 6px; font-size: 12px; }
+        .badge { background: rgba(0,0,0,0.08); padding: 2px 7px; border-radius: 8px; font-size: 11px; }
+        .tile-btn.active .badge { background: rgba(255,255,255,0.25); color: #fff; }
+        .shuffle-btn { width: 100%; background: var(--primary-light); color: var(--primary); border: none; padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+        .view-section { width: 100%; max-width: 620px; display: none; flex-direction: column; }
+        .view-section.active { display: flex; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; color: var(--text-muted); margin-bottom: 12px; padding: 0 4px; }
+        .scene { perspective: 1000px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; position: relative; }
+        .card { width: 100%; height: 375px; position: relative; transition: transform 0.5s cubic-bezier(0.4, 0.2, 0.2, 1); transform-style: preserve-3d; cursor: pointer; }
+        .card.is-flipped { transform: rotateY(180deg); }
+        .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: var(--card-bg); border-radius: 18px; box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.08); padding: 44px 24px 32px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; overflow-y: auto; border: 1px solid var(--border); }
+        .card-face-back { transform: rotateY(180deg); }
+        .star-btn { position: absolute; top: 12px; right: 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; width: 34px; height: 34px; font-size: 18px; line-height: 1; cursor: pointer; color: #9ca3af; display: flex; align-items: center; justify-content: center; z-index: 5; }
+        .star-btn.marked { color: var(--star); background: #fef3c7; border-color: #fde68a; }
+        .latin-word { font-size: 26px; font-weight: 700; color: var(--primary); line-height: 1.3; }
+        .transcription { font-size: 16px; color: var(--text-muted); font-style: italic; margin-bottom: 12px; background: var(--bg); padding: 5px 12px; border-radius: 8px; }
+        .translation { font-size: 20px; font-weight: 700; color: var(--text-main); margin-bottom: 8px; line-height: 1.3; }
+        .description { font-size: 15px; color: var(--text-muted); line-height: 1.45; }
+        .tap-hint { position: absolute; bottom: 14px; font-size: 12px; color: #9ca3af; }
+        .controls { display: flex; gap: 12px; }
+        .nav-btn { flex: 1; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; background: var(--card-bg); color: var(--text-main); box-shadow: 0 2px 6px rgba(0,0,0,0.05); border: 1px solid var(--border); transition: background 0.15s; }
+        .nav-btn:active { background: var(--border); }
+        .nav-btn.primary { background: var(--primary); color: #ffffff; border: none; }
+        .quiz-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 18px; padding: 44px 24px 24px; position: relative; text-align: center; box-shadow: 0 8px 20px -4px rgba(0,0,0,0.06); margin-bottom: 14px; }
+        .quiz-q { font-size: 24px; font-weight: 700; color: var(--primary); margin-bottom: 8px; line-height: 1.3; }
+        .quiz-sub { font-size: 14px; color: var(--text-muted); }
+        .quiz-opts { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+        .opt-btn { width: 100%; text-align: left; background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 13px 16px; font-size: 15px; font-weight: 600; color: var(--text-main); cursor: pointer; transition: 0.15s; }
+        .opt-btn:hover:not(:disabled) { border-color: var(--primary); background: #f8fafc; }
+        .opt-btn.correct { background: var(--ok-bg); border-color: var(--ok); color: #065f46; }
+        .opt-btn.wrong { background: var(--err-bg); border-color: var(--err); color: #991b1b; }
+        .dict-list { display: flex; flex-direction: column; gap: 10px; }
+        .dict-item { background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; padding: 14px 48px 14px 16px; position: relative; display: flex; flex-direction: column; gap: 5px; }
+        .dict-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+        .dict-lat { font-size: 17px; font-weight: 700; color: var(--primary); }
+        .dict-trans { font-size: 13px; color: var(--text-muted); font-style: italic; background: var(--bg); padding: 2px 8px; border-radius: 6px; }
+        .dict-rus { font-size: 15px; font-weight: 600; color: var(--text-main); }
+        .dict-desc { font-size: 13px; color: var(--text-muted); line-height: 1.4; }
+        .empty-box { background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; padding: 32px 20px; text-align: center; color: var(--text-muted); font-size: 15px; }
+        @media (max-width: 780px) { .layout { flex-direction: column; padding: 12px; gap: 12px; } .sidebar { width: 100%; position: static; padding: 12px; gap: 10px; } .card { height: 310px; } }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <div>
+                <div class="side-title">Режим</div>
+                <div class="tile-group">
+                    <button class="tile-btn active" id="tabCards" onclick="setTab('cards')">🃏 Карточки</button>
+                    <button class="tile-btn" id="tabQuiz" onclick="setTab('quiz')">🧠 Запоминание</button>
+                    <button class="tile-btn" id="tabDict" onclick="setTab('dict')">📖 Словарь</button>
+                </div>
+            </div>
+
+            <div id="dirBlock">
+                <div class="side-title">Направление</div>
+                <div class="tile-row">
+                    <button class="tile-btn active" id="mode1" onclick="setMode(1)">ЛАТ → РУС</button>
+                    <button class="tile-btn" id="mode2" onclick="setMode(2)">РУС → ЛАТ</button>
+                </div>
+            </div>
+
+            <div>
+                <div class="side-title">Набор слов</div>
+                <div class="tile-group">
+                    <button class="tile-btn sub active" id="poolAll" onclick="setPool('all')"><span>Все слова</span><span class="badge" id="cntAll">31</span></button>
+                    <button class="tile-btn sub" id="poolStar" onclick="setPool('star')"><span>⭐ Сложные</span><span class="badge" id="cntStar">0</span></button>
+                    <button class="tile-btn sub" id="poolErr" onclick="setPool('err')"><span>❌ Ошибки</span><span class="badge" id="cntErr">0</span></button>
+                </div>
+            </div>
+
+            <button class="shuffle-btn" id="shuffleBtn" onclick="shuffleCards()">🔀 Перемешать</button>
+        </aside>
+
+        <main class="main">
+            <section class="view-section active" id="cardsView">
+                <div class="top-bar"><span id="counter">1 / 31</span><span id="poolLabel">Все слова</span></div>
+                <div id="cardsContent">
+                    <div class="scene" id="swipeZone">
+                        <div class="card" id="flashcard" onclick="flipCard()">
+                            <div class="card-face card-face-front" id="cardFront"></div>
+                            <div class="card-face card-face-back" id="cardBack"></div>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <button class="nav-btn" onclick="prevCard()">← Назад</button>
+                        <button class="nav-btn primary" onclick="nextCard()">Дальше →</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="view-section" id="quizView">
+                <div class="top-bar"><span id="quizCounter">1 / 31</span><span id="quizScore">Верно: 0</span></div>
+                <div id="quizContent">
+                    <div class="quiz-card" id="quizBox"></div>
+                    <div class="quiz-opts" id="quizOpts"></div>
+                    <button class="nav-btn primary" id="quizNextBtn" onclick="nextQuiz()" style="width:100%; display:none;">Дальше →</button>
+                </div>
+            </section>
+
+            <section class="view-section" id="dictView">
+                <div class="top-bar"><span>Словарь</span><span id="dictCount">31</span></div>
+                <div class="dict-list" id="dictList"></div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const rawData = [
+            { id: 1, lat: "Dolus malus", trans: "до́лус ма́лус", rus: "Злой умысел", desc: "Умышленное причинение вреда; ответственность за него наступает всегда, и заранее отказаться от права требовать возмещение нельзя." },
+            { id: 2, lat: "Imperitia", trans: "импери́ция", rus: "Неопытность, неумение", desc: "Приравнивается к неосторожности, если лицо взялось за работу без нужных навыков и сделало ее плохо." },
+            { id: 3, lat: "Ut artifex", trans: "ут а́ртифекс", rus: "Как мастер своего дела", desc: "Контекст ответственности за неопытность, когда лицо взялось за работу как профессионал." },
+            { id: 4, lat: "Casus", trans: "ка́зус", rus: "Случай, случайность", desc: "Вред, наступивший при полной внимательности лица; по общему правилу ответственность за него не наступает." },
+            { id: 5, lat: "Casus sentit dominus (casum sentit dominus)", trans: "ка́зус сэ́нтит до́минус", rus: "Случайный ущерб терпит собственник", desc: "Риск случайной гибели или порчи вещи лежит на ее владельце." },
+            { id: 6, lat: "Cui resisti non potest", trans: "ку́и рези́сти нон по́тэст", rus: "(Сила), которой нельзя противостоять", desc: "Характеристика непреодолимой силы." },
+            { id: 7, lat: "Vis major", trans: "вис ма́йор", rus: "Непреодолимая сила (форс-мажор)", desc: "Непредотвратимое обстоятельство, освобождающее от ответственности даже при ее усиленной форме." },
+            { id: 8, lat: "Culpa lata", trans: "ку́льпа ля́та", rus: "Грубая небрежность (неосторожность)", desc: "Непонимание самых очевидных вещей, понятных каждому." },
+            { id: 9, lat: "Non intellegere quod omnes intellegunt", trans: "нон интэлле́гере квод о́мнес интэлле́гунт", rus: "Не понимать того, что понимают все", desc: "Определение грубой небрежности (culpa lata)." },
+            { id: 10, lat: "Culpa lata dolo aequiparatur", trans: "ку́льпа ля́та до́ло эквипара́тур", rus: "Грубая неосторожность приравнивается к умыслу", desc: "Должник отвечает за грубую небрежность так же строго, как за умышленный вред." },
+            { id: 11, lat: "Culpa levis", trans: "ку́льпа ле́вис", rus: "Легкая небрежность", desc: "Отступление от эталона «среднего заботливого хозяина»; ответственность наступает только в договорах, заключенных не исключительно в интересах кредитора." },
+            { id: 12, lat: "Bonus pater familias", trans: "бо́нус па́тэр фами́лиас", rus: "Хороший, заботливый хозяин", desc: "Букв. «добрый отец семейства». Абстрактный эталон осмотрительного человека для оценки легкой небрежности." },
+            { id: 13, lat: "Diligentissimus", trans: "дилигэнти́ссимус", rus: "Самый заботливый, весьма старательный", desc: "Высшая степень заботливости и осмотрительности." },
+            { id: 14, lat: "Causa privata", trans: "ка́уза прива́та", rus: "Частное судебное дело", desc: "Судебный процесс, затрагивающий интересы частных лиц." },
+            { id: 15, lat: "Summa iniuria", trans: "су́мма иню́риа", rus: "Высшая несправедливость", desc: "Часть выражения о чрезмерном формализме в применении закона (Summum ius, summa iniuria)." },
+            { id: 16, lat: "Ex silentio", trans: "экс силэ́нцио", rus: "По умолчанию", desc: "Букв. «из молчания»." },
+            { id: 17, lat: "Pro bono publico", trans: "про бо́но пу́блико", rus: "Ради общественного блага", desc: "Безвозмездная помощь или деятельность в интересах общества." },
+            { id: 18, lat: "In loco delicti", trans: "ин ло́ко дэли́кти", rus: "На месте правонарушения", desc: "Место совершения деликта или преступления." },
+            { id: 19, lat: "Contra factum non datur argumentum", trans: "ко́нтра фа́ктум нон да́тур аргумэ́нтум", rus: "Против факта не дается аргумента", desc: "Факты невозможно опровергнуть одними лишь доводами." },
+            { id: 20, lat: "Nemo praesumitur malus", trans: "нэ́мо прэзу́митур ма́лус", rus: "Никто не предполагается злоумышленником", desc: "Презумпция добропорядочности: умысел нужно доказывать." },
+            { id: 21, lat: "Nemo debet bis puniri pro uno delicto", trans: "нэ́мо дэ́бэт бис пуни́ри про у́но дэли́кто", rus: "Никто не должен дважды наказываться за одно преступление", desc: "Фундаментальный правовой принцип недопустимости двойного наказания." },
+            { id: 22, lat: "Mores maiorum", trans: "мо́рес майо́рум", rus: "Обычаи предков", desc: "Древнейший источник римского права (неписаные традиции)." },
+            { id: 23, lat: "Ius Quiritium", trans: "юс квири́циум", rus: "Квиритское право", desc: "Древнейшее право, действовавшее только для полноправных римских граждан (квиритов)." },
+            { id: 24, lat: "Ius civile", trans: "юс циви́ле", rus: "Цивильное право", desc: "Национальное право римских граждан, основанное на законах и обычаях." },
+            { id: 25, lat: "Ius naturale", trans: "юс натура́ле", rus: "Естественное право", desc: "Права и принципы, данные природой и общие для всех людей." },
+            { id: 26, lat: "Ius gentium", trans: "юс ге́нциум", rus: "Право народов", desc: "Нормы для отношений римлян с иностранцами (перегринами) и иностранцев между собой." },
+            { id: 27, lat: "Ius praetorium", trans: "юс прэто́риум", rus: "Преторское право", desc: "Нормы из эдиктов преторов для дополнения и смягчения цивильного права." },
+            { id: 28, lat: "Ius honorarium", trans: "юс хонора́риум", rus: "Магистратское (преторское) право", desc: "Право, создававшееся высшими должностными лицами Рима (магистратами)." },
+            { id: 29, lat: "Nudum ius", trans: "ну́дум юс", rus: "Голое право", desc: "Формально существующее право без реального содержания или судебной защиты." },
+            { id: 30, lat: "Ex iusta causa", trans: "экс ю́ста ка́уза", rus: "На справедливом основании", desc: "Правомерное, справедливое основание приобретения или действия." },
+            { id: 31, lat: "Ex legitima causa", trans: "экс леги́тима ка́уза", rus: "На законном основании", desc: "Основание, прямо предусмотренное законом." }
+        ];
+        let starredIds = new Set(JSON.parse(localStorage.getItem('lat_star') || '[]'));
+        let wrongIds = new Set(JSON.parse(localStorage.getItem('lat_err') || '[]'));
+        let currentPool = 'all';
+        let currentTab = 'cards';
+        let currentDeck = [...rawData];
+        let currentIndex = 0;
+        let quizIndex = 0;
+        let quizCorrect = 0;
+        let quizAnswered = false;
+        let mode = 1;
+        let isFlipped = false;
+
+        function saveSets() {
+            localStorage.setItem('lat_star', JSON.stringify([...starredIds]));
+            localStorage.setItem('lat_err', JSON.stringify([...wrongIds]));
+            document.getElementById('cntStar').textContent = starredIds.size;
+            document.getElementById('cntErr').textContent = wrongIds.size;
+        }
+
+        function toggleStar(id, e) {
+            if (e) e.stopPropagation();
+            if (starredIds.has(id)) starredIds.delete(id); else starredIds.add(id);
+            saveSets();
+            if (currentPool === 'star') rebuildDeck(); else { renderCard(); renderQuiz(); renderDict(); }
+        }
+
+        function starBtnHtml(id) {
+            const marked = starredIds.has(id);
+            return `<button class="star-btn ${marked ? 'marked' : ''}" onclick="toggleStar(${id}, event)" title="Сложное слово">${marked ? '★' : '☆'}</button>`;
+        }
+
+        function rebuildDeck() {
+            if (currentPool === 'star') currentDeck = rawData.filter(x => starredIds.has(x.id));
+            else if (currentPool === 'err') currentDeck = rawData.filter(x => wrongIds.has(x.id));
+            else currentDeck = [...rawData];
+            currentIndex = 0;
+            quizIndex = 0;
+            quizCorrect = 0;
+            isFlipped = false;
+            document.getElementById('flashcard')?.classList.remove('is-flipped');
+            renderAll();
+        }
+
+        function setTab(tab) {
+            currentTab = tab;
+            ['cards', 'quiz', 'dict'].forEach(t => {
+                document.getElementById('tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('active', t === tab);
+                document.getElementById(t + 'View').classList.toggle('active', t === tab);
+            });
+            document.getElementById('dirBlock').style.display = tab === 'dict' ? 'none' : 'block';
+            document.getElementById('shuffleBtn').style.display = tab === 'dict' ? 'none' : 'block';
+            renderAll();
+        }
+
+        function setPool(pool) {
+            currentPool = pool;
+            ['All', 'Star', 'Err'].forEach(p => document.getElementById('pool' + p).classList.toggle('active', p.toLowerCase() === pool));
+            const labels = { all: 'Все слова', star: '⭐ Сложные слова', err: '❌ Работа над ошибками' };
+            document.getElementById('poolLabel').textContent = labels[pool];
+            rebuildDeck();
+        }
+
+        function setMode(newMode) {
+            mode = newMode;
+            document.getElementById('mode1').classList.toggle('active', mode === 1);
+            document.getElementById('mode2').classList.toggle('active', mode === 2);
+            isFlipped = false;
+            document.getElementById('flashcard')?.classList.remove('is-flipped');
+            renderAll();
+        }
+
+        function renderAll() {
+            renderCard();
+            renderQuiz();
+            renderDict();
+        }
+
+        function renderCard() {
+            const box = document.getElementById('cardsContent');
+            if (!currentDeck.length) {
+                document.getElementById('counter').textContent = '0 / 0';
+                box.innerHTML = `<div class="empty-box">В этом списке пока пусто. Отметьте слова звёздочкой ☆ или пройдите тест.</div>`;
+                return;
+            }
+            if (!document.getElementById('flashcard')) {
+                box.innerHTML = `<div class="scene" id="swipeZone"><div class="card" id="flashcard" onclick="flipCard()"><div class="card-face card-face-front" id="cardFront"></div><div class="card-face card-face-back" id="cardBack"></div></div></div><div class="controls"><button class="nav-btn" onclick="prevCard()">← Назад</button><button class="nav-btn primary" onclick="nextCard()">Дальше →</button></div>`;
+                bindSwipe();
+            }
+            const item = currentDeck[currentIndex];
+            document.getElementById('counter').textContent = `${currentIndex + 1} / ${currentDeck.length}`;
+            const front = document.getElementById('cardFront');
+            const back = document.getElementById('cardBack');
+            if (mode === 1) {
+                front.innerHTML = `${starBtnHtml(item.id)}<div class="latin-word">${item.lat}</div><span class="tap-hint">Нажмите, чтобы перевернуть</span>`;
+                back.innerHTML = `${starBtnHtml(item.id)}<div class="transcription">[ ${item.trans} ]</div><div class="translation">${item.rus}</div><div class="description">${item.desc}</div>`;
+            } else {
+                front.innerHTML = `${starBtnHtml(item.id)}<div class="translation">${item.rus}</div><div class="description">${item.desc}</div><span class="tap-hint">Нажмите, чтобы увидеть латынь</span>`;
+                back.innerHTML = `${starBtnHtml(item.id)}<div class="latin-word" style="margin-bottom:14px;">${item.lat}</div><div class="transcription">[ ${item.trans} ]</div>`;
+            }
+        }
+
+        function flipCard() {
+            const c = document.getElementById('flashcard');
+            if (!c) return;
+            isFlipped = !isFlipped;
+            c.classList.toggle('is-flipped', isFlipped);
+        }
+
+        function nextCard() {
+            if (!currentDeck.length) return;
+            currentIndex = (currentIndex + 1) % currentDeck.length;
+            isFlipped = false;
+            document.getElementById('flashcard')?.classList.remove('is-flipped');
+            renderCard();
+        }
+
+        function prevCard() {
+            if (!currentDeck.length) return;
+            currentIndex = (currentIndex - 1 + currentDeck.length) % currentDeck.length;
+            isFlipped = false;
+            document.getElementById('flashcard')?.classList.remove('is-flipped');
+            renderCard();
+        }
+
+        function renderQuiz() {
+            const box = document.getElementById('quizContent');
+            if (!currentDeck.length) {
+                document.getElementById('quizCounter').textContent = '0 / 0';
+                box.innerHTML = `<div class="empty-box">В этом наборе нет слов для проверки.</div>`;
+                return;
+            }
+            if (!document.getElementById('quizBox')) {
+                box.innerHTML = `<div class="quiz-card" id="quizBox"></div><div class="quiz-opts" id="quizOpts"></div><button class="nav-btn primary" id="quizNextBtn" onclick="nextQuiz()" style="width:100%; display:none;">Дальше →</button>`;
+            }
+            quizAnswered = false;
+            document.getElementById('quizNextBtn').style.display = 'none';
+            const item = currentDeck[quizIndex];
+            document.getElementById('quizCounter').textContent = `${quizIndex + 1} / ${currentDeck.length}`;
+            document.getElementById('quizScore').textContent = `Верно: ${quizCorrect}`;
+            document.getElementById('quizBox').innerHTML = `${starBtnHtml(item.id)}<div class="quiz-q">${mode === 1 ? item.lat : item.rus}</div><div class="quiz-sub">${mode === 1 ? `[ ${item.trans} ]` : item.desc}</div>`;
+
+            const others = rawData.filter(x => x.id !== item.id).sort(() => Math.random() - 0.5).slice(0, 3);
+            const options = [item, ...others].sort(() => Math.random() - 0.5);
+            document.getElementById('quizOpts').innerHTML = options.map(opt => `<button class="opt-btn" data-id="${opt.id}" onclick="checkQuiz(${opt.id}, ${item.id}, this)">${mode === 1 ? opt.rus : opt.lat}</button>`).join('');
+        }
+
+        function checkQuiz(pickedId, rightId, btn) {
+            if (quizAnswered) return;
+            quizAnswered = true;
+            document.querySelectorAll('.opt-btn').forEach(b => {
+                b.disabled = true;
+                if (Number(b.dataset.id) === rightId) b.classList.add('correct');
+            });
+            if (pickedId === rightId) {
+                quizCorrect++;
+                wrongIds.delete(rightId);
+            } else {
+                btn.classList.add('wrong');
+                wrongIds.add(rightId);
+            }
+            saveSets();
+            document.getElementById('quizScore').textContent = `Верно: ${quizCorrect}`;
+            document.getElementById('quizNextBtn').style.display = 'block';
+        }
+
+        function nextQuiz() {
+            if (currentPool === 'err') {
+                rebuildDeck();
+                return;
+            }
+            quizIndex = (quizIndex + 1) % currentDeck.length;
+            renderQuiz();
+        }
+
+        function renderDict() {
+            document.getElementById('dictCount').textContent = `Всего: ${currentDeck.length}`;
+            if (!currentDeck.length) {
+                document.getElementById('dictList').innerHTML = `<div class="empty-box">Список пуст.</div>`;
+                return;
+            }
+            document.getElementById('dictList').innerHTML = currentDeck.map(item => `
+                <div class="dict-item">
+                    ${starBtnHtml(item.id)}
+                    <div class="dict-head"><span class="dict-lat">${item.lat}</span><span class="dict-trans">[ ${item.trans} ]</span></div>
+                    <div class="dict-rus">${item.rus}</div>
+                    <div class="dict-desc">${item.desc}</div>
+                </div>
+            `).join('');
+        }
+
+        function shuffleCards() {
+            for (let i = currentDeck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [currentDeck[i], currentDeck[j]] = [currentDeck[j], currentDeck[i]];
+            }
+            currentIndex = 0;
+            quizIndex = 0;
+            quizCorrect = 0;
+            isFlipped = false;
+            document.getElementById('flashcard')?.classList.remove('is-flipped');
+            renderAll();
+        }
+
+        function bindSwipe() {
+            let sx = 0;
+            const z = document.getElementById('swipeZone');
+            if (!z) return;
+            z.addEventListener('touchstart', e => { sx = e.changedTouches[0].screenX; }, { passive: true });
+            z.addEventListener('touchend', e => {
+                const diff = sx - e.changedTouches[0].screenX;
+                if (Math.abs(diff) > 50) diff > 0 ? nextCard() : prevCard();
+            }, { passive: true });
+        }
+
+        document.addEventListener('keydown', e => {
+            if (currentTab !== 'cards') return;
+            if (e.code === 'ArrowRight') nextCard();
+            else if (e.code === 'ArrowLeft') prevCard();
+            else if (e.code === 'Space') { e.preventDefault(); flipCard(); }
+        });
+
+        saveSets();
+        bindSwipe();
+        renderAll();
+    </script>
+</body>
+</html>
